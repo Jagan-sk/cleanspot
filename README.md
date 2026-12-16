@@ -61,6 +61,20 @@ npm run dev            # http://localhost:5173 (dev, proxies /api to :8000)
 npm run chrome         # production build + preview, opens in Chrome
 ```
 
+### Deploy (GitHub Pages frontend)
+
+The GitHub Pages site is **frontend-only** (static). Login/API calls need a running backend:
+
+1. Deploy the backend (any host that can run FastAPI) and set its env:
+   - `SECRET_KEY=<openssl rand -hex 32>`
+   - `DEBUG=0`
+   - `CORS_ALLOW_ORIGINS=https://jagan-sk.github.io` (plus your local dev origins)
+2. In this GitHub repo: **Settings → Secrets and variables → Actions → Variables**,
+   add `VITE_API_BASE_URL` = your backend origin (e.g. `https://your-backend.example.com`, no trailing slash).
+3. Re-run the "Deploy CleanSpot" workflow (or push to `main`).
+
+Without `VITE_API_BASE_URL`, the deployed site cannot reach the API and login will show a configuration error.
+
 ### Tests
 
 ```bash

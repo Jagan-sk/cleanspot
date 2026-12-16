@@ -1,3 +1,14 @@
+// Base URL for the backend API.
+// - Local dev: leave VITE_API_BASE_URL empty and Vite proxies /api + /municipal.
+// - Deployed (e.g. GitHub Pages): set VITE_API_BASE_URL to your backend origin,
+//   e.g. https://cleanspot-api.example.com  (no trailing slash).
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+
+function apiUrl(path) {
+  return `${API_BASE}${path}`
+}
+
 function authHeaders(extra = {}) {
   const token = localStorage.getItem('token')
   return token ? { Authorization: `Bearer ${token}`, ...extra } : extra
@@ -12,12 +23,20 @@ function clearAuth() {
 // fetch for protected routes: attaches the token and handles an expired/forged
 // session once, instead of every page showing a "please log in" error.
 async function authFetch(url, options = {}) {
-  const res = await fetch(url, { ...options, headers: authHeaders(options.headers) })
+  let res
+  try {
+    res = await fetch(apiUrl(url), { ...options, headers: authHeaders(options.headers) })
+  } catch (err) {
+    if (isNetworkError(err)) throw new Error(apiUnavailableMessage())
+    throw err
+  }
   if (res.status === 401) {
     clearAuth()
     const path = window.location.pathname
-    if (path !== '/login' && path !== '/officer-login') {
-      window.location.assign('/login')
+    const loginPath = `${BASE_PATH}/login`
+    const officerLoginPath = `${BASE_PATH}/officer-login`
+    if (path !== loginPath && path !== officerLoginPath) {
+      window.location.assign(loginPath)
     }
   }
   return res
@@ -25,14 +44,32 @@ async function authFetch(url, options = {}) {
 
 async function toError(res, fallback) {
   let msg = fallback
+  let gotJson = false
   try {
     const e = await res.json()
+    gotJson = true
     if (typeof e.detail === 'string') msg = e.detail
     else if (Array.isArray(e.detail) && e.detail[0]?.msg) msg = e.detail[0].msg
   } catch {}
   if (res.status === 401) msg = 'Please log in first'
   if (res.status === 403) msg = 'You do not have permission for that'
+  // Static hosting (GitHub Pages) returns its own 404 HTML when no backend is configured.
+  if (!gotJson && !API_BASE && typeof window !== 'undefined' && !/localhost|127\.0\.0\.1/.test(window.location.hostname)) {
+    msg = apiUnavailableMessage()
+  }
   return new Error(msg)
+}
+
+function isNetworkError(err) {
+  return err instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(err.message)
+}
+
+function apiUnavailableMessage() {
+  if (API_BASE) return `Cannot reach the API at ${API_BASE}. Make sure the backend is running and allows this site.`
+  if (typeof window !== 'undefined' && !/localhost|127\.0\.0\.1/.test(window.location.hostname)) {
+    return 'Backend not configured. Set VITE_API_BASE_URL to your deployed backend URL and rebuild (see README).'
+  }
+  return 'Cannot reach the API. Is the backend running on port 8000?'
 }
 
 export function isLoggedIn() {
@@ -88,11 +125,17 @@ export async function reopen(id) {
 
 // Citizen login (username + password) - server returns a signed 12h token
 export async function login(username, password) {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
-  })
+  let res
+  try {
+    res = await fetch(apiUrl('/api/auth/login'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    })
+  } catch (err) {
+    if (isNetworkError(err)) throw new Error(apiUnavailableMessage())
+    throw err
+  }
   if (!res.ok) throw await toError(res, 'Login failed')
   const data = await res.json()
   localStorage.setItem('token', data.token)
@@ -104,11 +147,17 @@ export async function login(username, password) {
 
 // Create a new citizen account
 export async function register(username, password) {
-  const res = await fetch('/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
-  })
+  let res
+  try {
+    res = await fetch(apiUrl('/api/auth/register'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    })
+  } catch (err) {
+    if (isNetworkError(err)) throw new Error(apiUnavailableMessage())
+    throw err
+  }
   if (!res.ok) throw await toError(res, 'Registration failed')
   return res.json()
 }

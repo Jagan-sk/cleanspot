@@ -51,7 +51,8 @@ class Settings(BaseSettings):
     MUNICIPAL_BASE_URL: str = "http://localhost:8000/municipal"
     REPORT_RATE_LIMIT_PER_HOUR: int = 10
     # comma-separated origins; "*" allowed but disables credentials
-    CORS_ALLOW_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+    # include your deployed frontend origin (e.g. GitHub Pages) here or via env
+    CORS_ALLOW_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,https://jagan-sk.github.io"
 
     @property
     def allowed_image_extensions(self) -> set[str]:
